@@ -1,0 +1,58 @@
+namespace codec_avro;
+import std;
+import .internal.text_utf8;
+// Optional defaults contain the Avro binary representation for this field type.
+struct Field { name: const u8[:], kind: const u8[:], has_default: bool = false, fallback: const u8[:] = "" }
+struct Value { number: i64 = 0, start: i64, stop: i64, from_default: bool = false }
+fn avro_diagnostic(rc: i64) -> const u8[:] { if rc == 0 { return "ok"; } if rc == 1 { return "short read"; } if rc == 2 { return "invalid value"; } if rc == 3 { return "invalid schema"; } if rc == 4 { return "missing field"; } if rc == 5 { return "incompatible type"; } if rc == 6 { return "invalid default"; } return "trailing bytes"; }
+fn long_value(s: const u8[:], p: i64&, v: i64&) -> i64 {
+    var bits: u64 = 0;
+    for i in 10 { if p == s.len { return 1; } let c = s[p]; if i == 9 && c > 1 { return 2; } p += 1;
+        bits |= ((c & 127) as u64) << (7 * i);
+        if c < 128 { v = (bits >> 1) as i64; if (bits & 1) != 0 { v = -1 - v; } return 0; } }
+    return 2;
+}
+fn read(s: const u8[:], p: i64&, kind: const u8[:], v: Value&) -> i64 {
+    v.start = p;
+    if kind == "boolean" { if p == s.len { return 1; } if s[p] > 1 { return 2; } v.number = s[p]; p += 1; }
+    else if kind == "float" || kind == "double" {
+        let width = if kind == "float" { 4 } else { 8 }; if width > s.len - p { return 1; } p += width;
+    } else if kind != "null" {
+        var n = 0; let rc = long_value(s, p, n); if rc != 0 { return rc; }
+        if kind == "string" || kind == "bytes" {
+            if n < 0 { return 2; } if n > s.len - p { return 1; } v.start = p; p += n;
+            if kind == "string" && !text_utf8::valid(s[v.start..p]) { return 2; }
+        } else { if kind == "int" && (n < -2147483648 || n > 2147483647) { return 2; } v.number = n; }
+    }
+    v.stop = p; return 0;
+}
+fn check(schema: const Field[:]) -> bool {
+    for f, i in schema {
+        if f.name.len == 0 { return false; } for j in i { if schema[j].name == f.name { return false; } }
+        let t = f.kind; if t != "int" && t != "long" && t != "string" && t != "bytes" && t != "boolean" && t != "null" && t != "float" && t != "double" { return false; }
+    }
+    return true;
+}
+fn resolve_record(src: const u8[:], writer: const Field[:], reader: const Field[:], out: Value[>..]&, offset: i64&) -> i64 {
+    offset = 0; if !check(writer) || !check(reader) { return 3; }
+    var vals: Value[>..] = []; var pending: Value[>..] = [];
+    for f in writer {
+        var v = Value { start: 0, stop: 0, .. }; let rc = read(src, offset, f.kind, v); if rc != 0 { return rc; } vals.push(v);
+    }
+    if offset != src.len { return 7; }
+    for f in reader {
+        var found = false;
+        for w, j in writer {
+            if w.name != f.name { continue; }
+            let v = vals[j];
+            if f.kind != w.kind && !(w.kind == "int" && f.kind == "long") && !(w.kind == "string" && f.kind == "bytes") && !(w.kind == "bytes" && f.kind == "string" && text_utf8::valid(src[v.start..v.stop])) { offset = v.start; return 5; }
+            pending.push(v); found = true; break;
+        }
+        if !found {
+            if !f.has_default { return 4; }
+            var v = Value { start: 0, stop: 0, from_default: true, .. }; var p = 0;
+            if read(f.fallback, p, f.kind, v) != 0 || p != f.fallback.len { return 6; } pending.push(v);
+        }
+    }
+    out.append(pending); return 0;
+}
