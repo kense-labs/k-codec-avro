@@ -10,5 +10,8 @@ fn main() {
     assert(codec_avro::resolve_record(s, w, r, out, p) == 0 && out.len == 4 && s[out[0].start..out[0].stop] == "茶" && out[1].number == 300 && out[2].number == -9000 && out[3].from_default && out[3].number == 42);
     for i in s.len { assert(codec_avro::resolve_record(s[0..i], w, r, out, p) == 1 && p <= i && out.len == 4); }
     assert(codec_avro::avro_diagnostic(codec_avro::resolve_record("\x02\xff", w[2..3], r[0..1], out, p)) == "invalid value");
+    let w_long = [codec_avro::Field { name: "x", kind: "long", .. }];
+    assert(codec_avro::resolve_record("\xff\xff\xff\xff\xff\xff\xff\xff\xff\x02", w_long, w_long, out, p) == 2);
+    var e4:    codec_avro::Value[>..] = []; assert(codec_avro::resolve_record("\x08😀", w[2..3], r[0..1], e4, p) == 0);
     var again: codec_avro::Value[>..] = []; assert(codec_avro::resolve_record(s, w, r, again, p) == 0 && again[2].number == out[2].number); print("E2E OK");
 }

@@ -7,7 +7,7 @@ struct Value { number: i64 = 0, start: i64, stop: i64, from_default: bool = fals
 fn avro_diagnostic(rc: i64) -> const u8[:] { if rc == 0 { return "ok"; } if rc == 1 { return "short read"; } if rc == 2 { return "invalid value"; } if rc == 3 { return "invalid schema"; } if rc == 4 { return "missing field"; } if rc == 5 { return "incompatible type"; } if rc == 6 { return "invalid default"; } return "trailing bytes"; }
 fn long_value(s: const u8[:], p: i64&, v: i64&) -> i64 {
     var bits: u64 = 0;
-    for i in 10 { if p == s.len { return 1; } let c = s[p]; if i == 9 && c > 1 { return 2; } p += 1;
+    for i in 10 { if p == s.len { return 1; } let c = s[p]; if i == 9 && c > 1 { break; } p += 1;
         bits |= ((c & 127) as u64) << (7 * i);
         if c < 128 { v = (bits >> 1) as i64; if (bits & 1) != 0 { v = -1 - v; } return 0; } }
     return 2;
