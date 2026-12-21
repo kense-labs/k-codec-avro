@@ -3,8 +3,14 @@
 建议导入名为 `codec_avro`。以下为讨论用伪签名，未承诺 K ABI。
 
 ```text
-resolve_record(input, options) -> Result
-avro_diagnostic(error) -> Diagnostic
+resolve_record(src: const u8[:], writer: const Field[:], reader: const Field[:], out: Value[>..]&, offset: i64&) -> i64
+long_value(s: const u8[:], p: i64&, v: i64&) -> i64
+write_long(v: i64, out: u8[>..]&) -> bool
+write_int(v: i64, out: u8[>..]&) -> bool
+write_bool(v: bool, out: u8[>..]&) -> bool
+write_bytes(s: const u8[:], out: u8[>..]&) -> bool
+write_string(s: const u8[:], out: u8[>..]&) -> bool
+avro_diagnostic(rc: i64) -> const u8[:]
 ```
 
 | 契约 | 含义 |

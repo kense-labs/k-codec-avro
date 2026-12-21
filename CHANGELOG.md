@@ -2,6 +2,14 @@
 
 All notable changes to `k-codec-avro` follow [SemVer 2.0.0](https://semver.org/) and the K ecosystem versioning policy.
 
+## [0.3.0] - 2026-12-22
+
+### Added
+- Added `write_long`, `write_int`, `write_bool`, `write_bytes`, and `write_string` encoders.
+
+### Changed
+- Eliminated temporary `vals` and `pending` heap allocations in `resolve_record` and added a single-byte fast path in `long_value`.
+
 ## [0.2.2] - 2026-12-21
 
 ### Performance & Verification

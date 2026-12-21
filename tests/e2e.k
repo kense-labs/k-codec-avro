@@ -13,5 +13,15 @@ fn main() {
     let w_long = [codec_avro::Field { name: "x", kind: "long", .. }];
     assert(codec_avro::resolve_record("\xff\xff\xff\xff\xff\xff\xff\xff\xff\x02", w_long, w_long, out, p) == 2);
     var e4:    codec_avro::Value[>..] = []; assert(codec_avro::resolve_record("\x08😀", w[2..3], r[0..1], e4, p) == 0);
-    var again: codec_avro::Value[>..] = []; assert(codec_avro::resolve_record(s, w, r, again, p) == 0 && again[2].number == out[2].number); print("E2E OK");
+    var again: codec_avro::Value[>..] = []; assert(codec_avro::resolve_record(s, w, r, again, p) == 0 && again[2].number == out[2].number);
+    var enc: u8[>..] = [];
+    assert(codec_avro::write_int(300, enc));
+    let raw_extra: u8[2] = [0, 122];
+    assert(codec_avro::write_bytes(raw_extra, enc));
+    assert(codec_avro::write_string("茶", enc));
+    assert(codec_avro::write_bool(true, enc));
+    assert(codec_avro::write_long(-9000, enc));
+    assert(enc[..] == s);
+    assert(!codec_avro::write_string("\xff", enc));
+    print("E2E OK");
 }
